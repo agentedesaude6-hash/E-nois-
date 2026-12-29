@@ -17,6 +17,7 @@ const $=i=>document.getElementById(i),x=$('c').getContext('2d'),MAX=10000;
 const G=[['rosa','🌹 Rosa','Rose,Rosa','j',1],['bone','🧢 Boné','Cap,Boné','j',100],['dragao','🌌 Galáxia','Galaxy,Galáxia','j',MAX],['tiktok','🎵 TikTok','TikTok','s',1],['chapeu','🤠 Chapéu','Cowboy Hat,Hat and Mustache,Chapéu de Vaqueiro','s',100],['leao','💛 Coração de Ouro','Golden Heart,Coração de Ouro','s',MAX]];
 const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let hp,run,win,who,hist,seen=new Set,streak={},fx=[],parts=[],shake=0,ws,test=false;
+let endAt=0,fol=[],ft=0,followed=new Set;
 function reset(){hp={j:MAX,s:MAX};run=true;win=null;who={j:{},s:{}};hist=[];streak={};fx=[];parts=[];test=false;lists()}
 // side = quem ATACA: j (Jesus) ou s (Satanás)
 function hit(g,name,pic,n=1){if(win||!run)return;const[id,label,,side,d]=g,t=side=='j'?'s':'j',dmg=Math.min(d*n,hp[t]);
@@ -24,7 +25,7 @@ hp[t]-=dmg;who[side][name]=(who[side][name]||0)+dmg;hist.unshift(`${name}: ${lab
 let img;if(pic){img=new Image;img.src=pic}
 fx.push({label,name,img,dmg,side,t:0});if(fx.length>4)fx.shift();
 const big=d>=100,X=t=='s'?540:180;for(let i=0;i<(d>=MAX?220:big?60:12);i++)parts.push({x:X,y:620,vx:(Math.random()-.5)*(big?18:9),vy:(Math.random()-.6)*(big?18:9),l:60,c:side=='j'?'#ffe27a':'#ff4a1f'});
-parts=parts.slice(-500);shake=d>=MAX?50:big?18:4;sfx(id);if(!hp[t]){win=side;run=false;fanfare(side)}lists()}
+parts=parts.slice(-500);shake=d>=MAX?50:big?18:4;sfx(id);if(!hp[t]){win=side;run=false;endAt=Date.now()+15000;fanfare(side)}lists()}
 function lists(){const li=a=>a.map(s=>'<li>'+s.replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';')+'</li>').join('');
 $('hist').innerHTML=li(hist.slice(0,30));$('top').innerHTML=li(['j','s'].flatMap(k=>rank(k,5).map(([n,v])=>(k=='j'?'Jesus':'Satanás')+': '+n+' ('+v+')')))}
 const rank=(k,n)=>Object.entries(who[k]).sort((a,b)=>b[1]-a[1]).slice(0,n);
@@ -41,7 +42,10 @@ const m=mel[(step/2|0)%16];if(step%2==0&&m!=null)tone(hz(m),next,.3,'triangle',.
 if(s==0)for(const n of[0,3,7,12])for(const c of[.995,1.005])tone(hz(r+n)*c,next,1.9,'sawtooth',.045,mg)}
 step++;next+=.115}}
 function sfx(id){if(!ac)return;const t=ac.currentTime,F={rosa:[880,1320,'sine',.25],tiktok:[300,180,'square',.2],bone:[900,60,'sawtooth',.6],chapeu:[220,35,'square',.7],dragao:[80,1600,'sawtooth',1.6],leao:[240,45,'sawtooth',1.6]}[id];tone(F[0],t,F[3],F[2],.6,fg,F[1])}
-function fanfare(k){if(!ac)return;(k=='j'?[0,4,7,12,16,19,24]:[12,8,6,3,0,-6,-12]).forEach((n,i)=>{const t=ac.currentTime+.8+i*.22;tone(hz(n),t,i==6?2.5:.4,k=='j'?'triangle':'sawtooth',.6,mg);tone(hz(n-12),t,i==6?2.5:.4,'square',.2,mg)})}
+function voz(f,t,d,vol,formantes,end){for(const q of formantes){const b=ac.createBiquadFilter();b.type='bandpass';b.frequency.value=q;b.Q.value=6;b.connect(mg);tone(f,t,d,'sawtooth',vol,b,end)}}
+function fanfare(k){if(!ac)return;const t=ac.currentTime+.3;
+if(k=='j'){[[0,4,7],[5,9,12],[7,11,14],[12,16,19]].forEach((ac4,i)=>{for(const n of ac4)for(const c of[.994,1,1.006])voz(hz(n)*c,t+i*1.8,i==3?5:2.2,.35,[800,1150,2900])})}
+else{for(let r=0;r<3;r++)for(let i=0;i<7;i++){const q=t+r*2.1+i*(.2+i*.012),f=(r==1?150:190)-i*11;voz(f*1.5,q,.17,1,[750,1200,2600],f);tone(f/2,q,.17,'square',.25,mg)}}}
 // ---- desenho
 const oval=(a,b,rx,ry,c)=>{x.fillStyle=c;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill()},poly=(c,p)=>{x.fillStyle=c;x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.fill()};
 function txt(s,a,b,sz,c='#fff'){x.font=`bold ${sz}px Georgia`;x.textAlign='center';x.lineWidth=sz/7;x.strokeStyle='#000';x.strokeText(s,a,b,690);x.fillStyle=c;x.fillText(s,a,b,690)}
@@ -53,6 +57,12 @@ else for(const d of[-1,1])poly('#e8d5b0',[[X+d*20,Y-150],[X+d*90,Y-200],[X+d*48,
 oval(X,Y-105,42,52,j?'#d9a577':'#c4221c');
 for(const d of[-1,1]){oval(X+d*16,Y-115,7,j?5:4,j?'#3a2412':'#ffea00');oval(X+d*85,Y+20+Math.sin(T/10+d)*10,18,18,j?'#d9a577':'#c4221c')}
 if(j)poly('#5a341b',[[X-30,Y-85],[X,Y-30],[X+30,Y-85],[X,Y-72]]);else poly('#200',[[X-22,Y-82],[X+22,Y-82],[X,Y-66]])}
+function festa(k){for(let i=0;i<10;i++){const e=i%2,X=(e?600:120)+Math.sin(T/30+i*2)*75,Y=k=='j'?860-(T*2+i*97)%760:240+(i*71)%580+Math.abs(Math.sin(T/9+i))*-50,w=Math.sin(T/6+i)*14;
+if(k=='j'){for(const d of[-1,1]){oval(X+d*34,Y-w/2,30,15+w/3,'#fff');oval(X+d*24,Y+10,20,9,'#e8f2ff')}poly('#fff7d6',[[X,Y-8],[X-20,Y+48],[X+20,Y+48]]);oval(X,Y-18,14,15,'#e8b98a');x.strokeStyle='#ffd23e';x.lineWidth=4;x.beginPath();x.ellipse(X,Y-40,17,5,0,0,7);x.stroke()}
+else{for(const d of[-1,1]){poly('#4a0308',[[X,Y],[X+d*52,Y-28-w],[X+d*40,Y+14]]);poly('#f0dcb8',[[X+d*6,Y-30],[X+d*24,Y-52],[X+d*18,Y-22]])}oval(X,Y+18,17,24,'#b3160f');oval(X,Y-14,22,21,'#e0301f');for(const d of[-1,1])oval(X+d*8,Y-18,4,4,'#ffea00');poly('#200',[[X-12,Y-6],[X+12,Y-6],[X,Y+4]])}}}
+function seguiu(name,pic){let img;if(pic){img=new Image;img.src=pic}if(fol.length<20)fol.push({name,img})}
+function mostraSeguidor(){const f=fol[0];if(!f||win)return;const Y=500;x.fillStyle='#000c';x.fillRect(150,Y-110,420,270);x.save();x.beginPath();x.arc(360,Y-10,80,0,7);x.clip();x.fillStyle='#6a4fb0';x.fillRect(280,Y-90,160,160);
+if(f.img&&f.img.complete&&f.img.naturalWidth)x.drawImage(f.img,280,Y-90,160,160);else txt(Array.from(f.name)[0]||'?',360,Y+18,80);x.restore();txt(f.name.slice(0,18),360,Y+110,36);txt('começou a seguir!',360,Y+148,28,'#ffe9a8');if(++ft>240){fol.shift();ft=0}}
 let T=0;
 function draw(){T++;x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.9}
 let g=x.createLinearGradient(0,0,720,0);g.addColorStop(0,'#3f7fd0');g.addColorStop(.48,'#e8c56b');g.addColorStop(.52,'#6a0a05');g.addColorStop(1,'#120006');x.fillStyle=g;x.fillRect(-40,-40,800,1360);
@@ -65,11 +75,13 @@ txt('🌹 1   🧢 100   🌌 vence',180,955,23,'#ffe9a8');txt('🎵 1   🤠 10
 fx=fx.filter(f=>f.t++<200);fx.forEach((f,i)=>{const y=1015+i*62;x.fillStyle=f.side=='j'?'#806200dd':'#7a0d08dd';x.fillRect(40,y-40,590,56);if(f.img&&f.img.complete&&f.img.naturalWidth)x.drawImage(f.img,48,y-37,50,50);txt(`${f.name.slice(0,16)} ${f.label} -${f.dmg}`,355,y,30);if(f.t<40)txt(f.label.split(' ')[0],f.side=='j'?180+f.t*9:540-f.t*9,620,90)});
 if(test)txt('TESTE',360,1262,30,'#7ff');if(!run&&!win)txt('Pausado',360,400,70);
 if(win){const j=win=='j';x.fillStyle=j?'#fff4b055':'#40000099';x.fillRect(0,0,720,1280);for(let i=0;i<16;i++){const a=i*.393+T/90;poly(j?'#ffe27a33':'#ff200033',[[360,640],[360+900*Math.cos(a),640+900*Math.sin(a)],[360+900*Math.cos(a+.15),640+900*Math.sin(a+.15)]])}
-figure(win,360,620,T);txt((j?'Jesus':'Satanás')+' venceu!',360,330,80,j?'#ffe27a':'#ff5040');txt('Quem ajudou a vencer',360,880,36);rank(win,6).forEach(([u,v],i)=>txt(u+' — '+v,360,930+i*42,32));txt('Toque para nova batalha',360,1225,34)}
+figure(win,360,620,T);txt((j?'Jesus':'Satanás')+' venceu!',360,330,80,j?'#ffe27a':'#ff5040');txt('Quem ajudou a vencer',360,880,36);rank(win,6).forEach(([u,v],i)=>txt(u+' — '+v,360,930+i*42,32));festa(win);const seg=Math.ceil((endAt-Date.now())/1000);txt('Nova batalha em '+Math.max(seg,0),360,1225,34);if(seg<=0)reset()}
+mostraSeguidor();
 x.restore();requestAnimationFrame(draw)}
 // ---- eventos reais
 const find=n=>G.find(g=>(load('n2_'+g[0])||g[2]).split(',').some(a=>a.trim().toLowerCase()==String(n).toLowerCase()));
-function event(m){if(m.event!='gift')return;const d=m.data||m,u=d.user||d,name=u.nickname||u.uniqueId||'Anônimo',gn=d.giftName||(d.gift&&d.gift.name),total=+d.repeatCount||1;
+function event(m){const z=m.data||m;if(m.event=='follow'||(m.event=='social'&&/follow/i.test(z.action||z.displayType||z.type||''))){const u=z.user||z,id=u.uniqueId||u.nickname;if(!followed.has(id)){followed.add(id);seguiu(u.nickname||u.uniqueId||'Alguém',u.profilePictureUrl||u.profilePicture)}return}
+if(m.event!='gift')return;const d=m.data||m,u=d.user||d,name=u.nickname||u.uniqueId||'Anônimo',gn=d.giftName||(d.gift&&d.gift.name),total=+d.repeatCount||1;
 const id=d.msgId||d.messageId;if(id){const k=id+':'+total;if(seen.has(k))return;seen.add(k)}
 const g=find(gn);if(!g){hist.unshift('Ignorado: '+gn);lists();return}
 let n=total;if((d.giftType==1||d.combo)&&true){const k=(u.uniqueId||name)+gn+(d.groupId||'');n=total-(streak[k]||0);streak[k]=d.repeatEnd?0:total}
@@ -88,5 +100,6 @@ $('mute').onclick=e=>{on=!on;e.target.textContent=on?'Desligar áudio':'Ligar á
 $('c').onclick=()=>{audio();if(win)reset()};
 G.forEach(g=>{const b=document.createElement('button');b.textContent=g[1];b.onclick=()=>{if(want){alert('Desconecte para testar.');return}audio();test=true;hit(g,'Teste',null,1)};$('tests').append(b);
 const i=document.createElement('input');i.value=load('n2_'+g[0])||g[2];i.onchange=()=>save('n2_'+g[0],i.value);$('names').append(g[1],i)});
+{const b=document.createElement('button');b.textContent='👤 Seguidor';b.onclick=()=>{audio();seguiu('Teste',null)};$('tests').append(b)}
 $('user').value=load('user')||'';$('key').value=load('key')||'';reset();draw();
 </script></body></html>
