@@ -1,0 +1,92 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Demônio vs Jesus</title><style>
+*{box-sizing:border-box;margin:0;padding:0}body{background:#000;color:#fff;font-family:Georgia,serif;height:100dvh;display:flex;justify-content:center;overflow:hidden}
+#app{position:relative;width:min(100vw,56.25dvh);height:100dvh;overflow:hidden}canvas{width:100%;height:100%;display:block}
+#gear{position:absolute;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:24px;background:#0008;border:0;border-radius:50%;width:44px;height:44px;color:#fff}
+#panel{position:absolute;inset:0;background:#17122bf5;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 14px 40px;display:none;font:15px system-ui,sans-serif}
+h2{font:20px Georgia;margin:18px 0 8px}button,input{font:inherit;padding:11px;border-radius:8px;border:1px solid #766a9e;background:#2c2350;color:#fff}input{width:100%;margin:3px 0 8px}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}li{margin-left:18px}
+</style></head><body><div id="app"><canvas id="c" width="720" height="1280"></canvas><button id="gear" aria-label="Painel">⚙</button>
+<div id="panel"><button id="close">Fechar painel</button>
+<h2>Batalha</h2><div class="g"><button id="start">Iniciar</button><button id="pause">Pausar</button><button id="reset">Reiniciar</button><button id="mute">Desligar áudio</button></div>
+Música<input type="range" id="vm" max="100" value="50">Efeitos<input type="range" id="vf" max="100" value="80">
+<h2>TikTok LIVE</h2>Seu @usuário (sem @)<input id="user">Chave da API (tik.tools)<input id="key" type="password"><button id="conn">Conectar à LIVE</button> <button id="disc">Desconectar</button><p id="st">Desconectado</p>
+<h2>Nomes dos presentes</h2><div id="names"></div>
+<h2>Modo de teste</h2><p>Só funciona desconectado. Aparece "TESTE" na tela.</p><div class="g" id="tests"></div>
+<h2>Contribuições</h2><ul id="top"></ul><h2>Histórico</h2><ul id="hist"></ul></div></div>
+<script>
+const $=i=>document.getElementById(i),x=$('c').getContext('2d'),MAX=10000;
+const G=[['rosa','🌹 Rosa','Rose,Rosa','j',1],['bone','🧢 Boné','Cap,Boné','j',100],['dragao','🌌 Galáxia','Galaxy,Galáxia','j',MAX],['tiktok','🎵 TikTok','TikTok','s',1],['chapeu','🤠 Chapéu','Cowboy Hat,Hat and Mustache,Chapéu de Vaqueiro','s',100],['leao','💛 Coração de Ouro','Golden Heart,Coração de Ouro','s',MAX]];
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let hp,run,win,who,hist,seen=new Set,streak={},fx=[],parts=[],shake=0,ws,test=false;
+function reset(){hp={j:MAX,s:MAX};run=true;win=null;who={j:{},s:{}};hist=[];streak={};fx=[];parts=[];test=false;lists()}
+// side = quem ATACA: j (Jesus) ou s (Satanás)
+function hit(g,name,pic,n=1){if(win||!run)return;const[id,label,,side,d]=g,t=side=='j'?'s':'j',dmg=Math.min(d*n,hp[t]);
+hp[t]-=dmg;who[side][name]=(who[side][name]||0)+dmg;hist.unshift(`${name}: ${label} x${n} (${dmg} de dano)`);hist.length=Math.min(hist.length,200);
+let img;if(pic){img=new Image;img.src=pic}
+fx.push({label,name,img,dmg,side,t:0});if(fx.length>4)fx.shift();
+const big=d>=100,X=t=='s'?540:180;for(let i=0;i<(d>=MAX?220:big?60:12);i++)parts.push({x:X,y:620,vx:(Math.random()-.5)*(big?18:9),vy:(Math.random()-.6)*(big?18:9),l:60,c:side=='j'?'#ffe27a':'#ff4a1f'});
+parts=parts.slice(-500);shake=d>=MAX?50:big?18:4;sfx(id);if(!hp[t]){win=side;run=false;fanfare(side)}lists()}
+function lists(){const li=a=>a.map(s=>'<li>'+s.replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';')+'</li>').join('');
+$('hist').innerHTML=li(hist.slice(0,30));$('top').innerHTML=li(['j','s'].flatMap(k=>rank(k,5).map(([n,v])=>(k=='j'?'Jesus':'Satanás')+': '+n+' ('+v+')')))}
+const rank=(k,n)=>Object.entries(who[k]).sort((a,b)=>b[1]-a[1]).slice(0,n);
+// ---- áudio original sintetizado
+let ac,mg,fg,on=true,step=0,next=0;
+function audio(){if(ac){ac.resume();return}ac=new(window.AudioContext||window.webkitAudioContext);mg=ac.createGain();fg=ac.createGain();mg.connect(ac.destination);fg.connect(ac.destination);vol();next=ac.currentTime;setInterval(seq,50)}
+function vol(){if(!ac)return;mg.gain.value=on?$('vm').value/250:0;fg.gain.value=on?$('vf').value/150:0}
+function tone(f,t,d,type,v,out,end){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(end,t+d);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(v,t+Math.min(.03,d/3));g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d)}
+const hz=n=>220*2**(n/12),roots=[0,-4,-7,-5],mel=[12,null,15,14,12,null,7,10,12,15,19,17,15,14,10,null];
+function seq(){while(next<ac.currentTime+.2){const s=step%16,r=roots[(step/16|0)%4];if(!win){
+if(s%4==0)tone(150,next,.25,'sine',1,mg,40);if(s%4==2)tone(6000,next,.04,'square',.08,mg);
+if(s%2==0)tone(hz(r-12),next,.2,'sawtooth',.25,mg);
+const m=mel[(step/2|0)%16];if(step%2==0&&m!=null)tone(hz(m),next,.3,'triangle',.45,mg);
+if(s==0)for(const n of[0,3,7,12])for(const c of[.995,1.005])tone(hz(r+n)*c,next,1.9,'sawtooth',.045,mg)}
+step++;next+=.115}}
+function sfx(id){if(!ac)return;const t=ac.currentTime,F={rosa:[880,1320,'sine',.25],tiktok:[300,180,'square',.2],bone:[900,60,'sawtooth',.6],chapeu:[220,35,'square',.7],dragao:[80,1600,'sawtooth',1.6],leao:[240,45,'sawtooth',1.6]}[id];tone(F[0],t,F[3],F[2],.6,fg,F[1])}
+function fanfare(k){if(!ac)return;(k=='j'?[0,4,7,12,16,19,24]:[12,8,6,3,0,-6,-12]).forEach((n,i)=>{const t=ac.currentTime+.8+i*.22;tone(hz(n),t,i==6?2.5:.4,k=='j'?'triangle':'sawtooth',.6,mg);tone(hz(n-12),t,i==6?2.5:.4,'square',.2,mg)})}
+// ---- desenho
+const oval=(a,b,rx,ry,c)=>{x.fillStyle=c;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill()},poly=(c,p)=>{x.fillStyle=c;x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.fill()};
+function txt(s,a,b,sz,c='#fff'){x.font=`bold ${sz}px Georgia`;x.textAlign='center';x.lineWidth=sz/7;x.strokeStyle='#000';x.strokeText(s,a,b,690);x.fillStyle=c;x.fillText(s,a,b,690)}
+function figure(k,X,Y,T){const j=k=='j',g=x.createRadialGradient(X,Y,20,X,Y,220);g.addColorStop(0,j?'#ffe680dd':'#ff1500cc');g.addColorStop(1,'#0000');oval(X,Y,220+Math.sin(T/15)*14,260,g);
+if(!j){const w=Math.sin(T/12)*25;for(const d of[-1,1])poly('#3b0207',[[X,Y-20],[X+d*170,Y-160+w],[X+d*140,Y-30],[X+d*165,Y+60],[X+d*60,Y+30]])}
+poly(j?'#fbf5e4':'#5c0509',[[X,Y-70],[X-95,Y+200],[X+95,Y+200]]);
+if(j){poly('#b3202a',[[X-30,Y-40],[X+55,Y+200],[X+90,Y+200],[X+5,Y-60]]);x.strokeStyle='#ffd23e';x.lineWidth=9;x.beginPath();x.arc(X,Y-110,75,0,7);x.stroke();oval(X,Y-95,55,70,'#5a341b')}
+else for(const d of[-1,1])poly('#e8d5b0',[[X+d*20,Y-150],[X+d*90,Y-200],[X+d*48,Y-125]]);
+oval(X,Y-105,42,52,j?'#d9a577':'#c4221c');
+for(const d of[-1,1]){oval(X+d*16,Y-115,7,j?5:4,j?'#3a2412':'#ffea00');oval(X+d*85,Y+20+Math.sin(T/10+d)*10,18,18,j?'#d9a577':'#c4221c')}
+if(j)poly('#5a341b',[[X-30,Y-85],[X,Y-30],[X+30,Y-85],[X,Y-72]]);else poly('#200',[[X-22,Y-82],[X+22,Y-82],[X,Y-66]])}
+let T=0;
+function draw(){T++;x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.9}
+let g=x.createLinearGradient(0,0,720,0);g.addColorStop(0,'#3f7fd0');g.addColorStop(.48,'#e8c56b');g.addColorStop(.52,'#6a0a05');g.addColorStop(1,'#120006');x.fillStyle=g;x.fillRect(-40,-40,800,1360);
+for(let i=0;i<7;i++){oval((i*97+T*.3)%400-40,800+(i%3)*55,110,38,'#fff9');const f=380+i*55;poly(i%2?'#ff6a00aa':'#d11500bb',[[f-40,900],[f+Math.sin(T/7+i)*20,730-(i%3)*50],[f+40,900]])}
+figure('j',180,640+Math.sin(T/25)*8,T);figure('s',540,640+Math.cos(T/25)*8,T);
+parts=parts.filter(p=>p.l-->0);for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.25;oval(p.x,p.y,p.l/9,p.l/9,p.c)}
+txt('Demônio vs Jesus',360,75,54,'#ffe9a8');
+[['j',20,'Jesus','#ffcf33'],['s',370,'Satanás','#ff2d20']].forEach(([k,X,n,c])=>{txt(n,X+165,135,36);x.fillStyle='#000a';x.fillRect(X,150,330,38);x.fillStyle=c;const w=322*hp[k]/MAX;x.fillRect(k=='j'?X+4:X+326-w,154,w,30);txt(hp[k],X+165,180,28);rank(k,3).forEach(([u,v],i)=>txt(u.slice(0,14)+' '+v,X+165,235+i*34,25))});
+txt('🌹 1   🧢 100   🌌 vence',180,955,23,'#ffe9a8');txt('🎵 1   🤠 100   💛 vence',540,955,23,'#ffb0a0');
+fx=fx.filter(f=>f.t++<200);fx.forEach((f,i)=>{const y=1015+i*62;x.fillStyle=f.side=='j'?'#806200dd':'#7a0d08dd';x.fillRect(40,y-40,590,56);if(f.img&&f.img.complete&&f.img.naturalWidth)x.drawImage(f.img,48,y-37,50,50);txt(`${f.name.slice(0,16)} ${f.label} -${f.dmg}`,355,y,30);if(f.t<40)txt(f.label.split(' ')[0],f.side=='j'?180+f.t*9:540-f.t*9,620,90)});
+if(test)txt('TESTE',360,1262,30,'#7ff');if(!run&&!win)txt('Pausado',360,400,70);
+if(win){const j=win=='j';x.fillStyle=j?'#fff4b055':'#40000099';x.fillRect(0,0,720,1280);for(let i=0;i<16;i++){const a=i*.393+T/90;poly(j?'#ffe27a33':'#ff200033',[[360,640],[360+900*Math.cos(a),640+900*Math.sin(a)],[360+900*Math.cos(a+.15),640+900*Math.sin(a+.15)]])}
+figure(win,360,620,T);txt((j?'Jesus':'Satanás')+' venceu!',360,330,80,j?'#ffe27a':'#ff5040');txt('Quem ajudou a vencer',360,880,36);rank(win,6).forEach(([u,v],i)=>txt(u+' — '+v,360,930+i*42,32));txt('Toque para nova batalha',360,1225,34)}
+x.restore();requestAnimationFrame(draw)}
+// ---- eventos reais
+const find=n=>G.find(g=>(load('n2_'+g[0])||g[2]).split(',').some(a=>a.trim().toLowerCase()==String(n).toLowerCase()));
+function event(m){if(m.event!='gift')return;const d=m.data||m,u=d.user||d,name=u.nickname||u.uniqueId||'Anônimo',gn=d.giftName||(d.gift&&d.gift.name),total=+d.repeatCount||1;
+const id=d.msgId||d.messageId;if(id){const k=id+':'+total;if(seen.has(k))return;seen.add(k)}
+const g=find(gn);if(!g){hist.unshift('Ignorado: '+gn);lists();return}
+let n=total;if((d.giftType==1||d.combo)&&true){const k=(u.uniqueId||name)+gn+(d.groupId||'');n=total-(streak[k]||0);streak[k]=d.repeatEnd?0:total}
+if(n>0)hit(g,name,u.profilePictureUrl||u.profilePicture,n)}
+let want=false;
+function connect(){const u=$('user').value.trim().replace('@',''),k=$('key').value.trim();if(!u||!k){$('st').textContent='Preencha o usuário e a chave.';return}save('user',u);save('key',k);
+if(ws){ws.onclose=null;ws.close()}want=true;$('st').textContent='Conectando…';
+ws=new WebSocket(`wss://api.tik.tools?uniqueId=${encodeURIComponent(u)}&apiKey=${encodeURIComponent(k)}`);
+ws.onopen=()=>$('st').textContent='Servidor conectado. Envie um presente para confirmar.';
+ws.onmessage=e=>{try{event(JSON.parse(e.data))}catch(err){}};
+ws.onclose=e=>{$('st').textContent=`Desconectado (${e.code} ${e.reason}).`+(want?' Tentando de novo…':'');if(want)setTimeout(()=>want&&connect(),5000)}}
+$('conn').onclick=()=>{audio();reset();connect()};$('disc').onclick=()=>{want=false;ws&&ws.close()};
+$('gear').onclick=()=>{audio();$('panel').style.display='block'};$('close').onclick=()=>$('panel').style.display='none';
+$('start').onclick=()=>{audio();if(!win)run=true};$('pause').onclick=()=>run=false;$('reset').onclick=reset;
+$('mute').onclick=e=>{on=!on;e.target.textContent=on?'Desligar áudio':'Ligar áudio';vol()};$('vm').oninput=$('vf').oninput=vol;
+$('c').onclick=()=>{audio();if(win)reset()};
+G.forEach(g=>{const b=document.createElement('button');b.textContent=g[1];b.onclick=()=>{if(want){alert('Desconecte para testar.');return}audio();test=true;hit(g,'Teste',null,1)};$('tests').append(b);
+const i=document.createElement('input');i.value=load('n2_'+g[0])||g[2];i.onchange=()=>save('n2_'+g[0],i.value);$('names').append(g[1],i)});
+$('user').value=load('user')||'';$('key').value=load('key')||'';reset();draw();
+</script></body></html>
